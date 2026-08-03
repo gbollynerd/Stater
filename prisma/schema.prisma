@@ -1,5 +1,5 @@
-// Stater MVP schema — runnable subset of the Phase-0 design.
-// PostgreSQL. Money is stored as BigInt in the smallest unit (kobo).
+// Stater schema — PostgreSQL.
+// Money is stored as BigInt in the smallest unit (kobo).
 // Wallet balances are NEVER stored: they are derived from LedgerEntry.
 
 generator client {
@@ -15,6 +15,35 @@ enum Role {
   MEMBER
   CHURCH
   ADMIN
+}
+
+enum Theme {
+  SYSTEM
+  LIGHT
+  DARK
+}
+
+enum GivingStyle {
+  PLANNER // steady, scheduled givers
+  SPONTANEOUS // moved in the moment
+  STEADY // small and consistent
+  GENEROUS // large, occasional gifts
+  UNSPECIFIED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  UNSPECIFIED
+}
+
+enum MaritalStatus {
+  SINGLE
+  MARRIED
+  DIVORCED
+  WIDOWED
+  UNSPECIFIED
 }
 
 enum WalletOwnerType {
@@ -61,12 +90,44 @@ enum PayoutStatus {
   REJECTED
 }
 
+enum PaymentMethodType {
+  CARD
+}
+
+enum RuleType {
+  TITHE
+  OFFERING
+  PROJECT
+}
+
+enum RecurringInterval {
+  WEEKLY
+  MONTHLY
+}
+
+enum FundingSource {
+  WALLET
+  PAYMENT_METHOD
+}
+
+enum RuleStatus {
+  ACTIVE
+  PAUSED
+}
+
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
   passwordHash String
   name         String
   role         Role     @default(MEMBER)
+
+  // Preferences
+  preferredCurrency  String  @default("NGN")
+  theme              Theme   @default(SYSTEM)
+  notifyByEmail      Boolean @default(true)
+  notifyByPush       Boolean @default(true)
+  onboardingComplete Boolean @default(false)
 
   // A member belongs to a home church (optional)
   homeChurchId String?
@@ -75,11 +136,49 @@ model User {
   // A church user owns one church
   ownedChurch  Church?  @relation("ChurchOwner")
 
-  wallets      Wallet[]
-  transactions Transaction[] @relation("Initiator")
+  profile        MemberProfile?
+  wallets        Wallet[]
+  transactions   Transaction[]  @relation("Initiator")
+  paymentMethods PaymentMethod[]
+  bankAccounts   BankAccount[]
+  givingRules    GivingRule[]
 
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+model MemberProfile {
+  id       String @id @default(cuid())
+  userId   String @unique
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Personal
+  phone         String?
+  gender        Gender        @default(UNSPECIFIED)
+  dateOfBirth   DateTime?
+  maritalStatus MaritalStatus @default(UNSPECIFIED)
+  occupation    String?
+
+  // Location
+  country    String?
+  region     String?
+  city       String?
+  address    String?
+  postalCode String?
+
+  // Faith
+  religion     String?
+  denomination String?
+  churchRole   String?
+
+  // Personality + causes
+  givingStyle GivingStyle @default(UNSPECIFIED)
+  causes      String[]    @default([])
+
+  profileImageUrl String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model Church {
@@ -89,17 +188,33 @@ model Church {
   watchword    String?
   denomination String?
   city         String?
-  colorSeed    String   @default("brand") // for the generated logo tile
+  colorSeed    String   @default("brand")
+
+  // Extended profile
+  logoUrl      String?
+  coverImageUrl String?
+  galleryUrls  String[] @default([])
+  yearFounded  Int?
+  phone        String?
+  email        String?
+  address      String?
+  website      String?
+
+  // Registration & tax (encrypt at rest in production)
+  cacNumber    String?
+  tin          String?
 
   ownerUserId  String   @unique
   owner        User     @relation("ChurchOwner", fields: [ownerUserId], references: [id])
 
-  members      User[]        @relation("MemberChurch")
+  members      User[]         @relation("MemberChurch")
   wallets      Wallet[]
   payPoints    PayPoint[]
   projects     Project[]
   payouts      Payout[]
-  transactions Transaction[] @relation("RecipientChurch")
+  bankAccounts BankAccount[]
+  givingRules  GivingRule[]
+  transactions Transaction[]  @relation("RecipientChurch")
 
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -124,6 +239,40 @@ model Wallet {
   @@index([churchId])
 }
 
+model PaymentMethod {
+  id        String            @id @default(cuid())
+  userId    String
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      PaymentMethodType @default(CARD)
+  brand     String? // Visa, Mastercard, Verve
+  last4     String
+  expMonth  Int?
+  expYear   Int?
+  token     String? // provider token — never raw PAN
+  isDefault Boolean           @default(false)
+  createdAt DateTime          @default(now())
+
+  givingRules GivingRule[]
+
+  @@index([userId])
+}
+
+model BankAccount {
+  id            String   @id @default(cuid())
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  churchId      String?
+  church        Church?  @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  bankName      String
+  accountName   String
+  accountNumber String
+  isDefault     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@index([userId])
+  @@index([churchId])
+}
+
 model Transaction {
   id             String    @id @default(cuid())
   type           TxnType
@@ -142,9 +291,12 @@ model Transaction {
   projectId      String?
   project        Project?  @relation(fields: [projectId], references: [id])
   payPointType   PayPointType?
+  givingRuleId   String?
+  givingRule     GivingRule? @relation(fields: [givingRuleId], references: [id])
 
   reference      String    @unique
   isAnonymous    Boolean   @default(false)
+  isAutomatic    Boolean   @default(false)
   entries        LedgerEntry[]
 
   createdAt      DateTime  @default(now())
@@ -165,7 +317,6 @@ model LedgerEntry {
   currency      String          @default("NGN")
   createdAt     DateTime        @default(now())
 
-  // append-only: never updated or deleted
   @@index([walletId])
   @@index([transactionId])
 }
@@ -190,15 +341,19 @@ model Project {
   description  String?
   category     String?
   goalAmount   BigInt?
+  deadline     DateTime?
   status       ProjectStatus @default(ACTIVE)
   colorSeed    String        @default("brand")
+  slug         String        @unique @default(cuid()) // per-project paylink
 
   transactions Transaction[]
+  givingRules  GivingRule[]
 
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
   @@index([churchId, status])
+  @@index([category])
 }
 
 model Payout {
@@ -214,4 +369,38 @@ model Payout {
   createdAt     DateTime     @default(now())
 
   @@index([churchId, status])
+}
+
+model GivingRule {
+  id              String            @id @default(cuid())
+  userId          String
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type            RuleType
+  churchId        String
+  church          Church            @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  projectId       String?
+  project         Project?          @relation(fields: [projectId], references: [id])
+
+  amount          BigInt
+  currency        String            @default("NGN")
+  interval        RecurringInterval @default(MONTHLY)
+  dayOfInterval   Int               @default(1) // day of month (1-28) or day of week (1-7)
+
+  fundingSource   FundingSource     @default(WALLET)
+  paymentMethodId String?
+  paymentMethod   PaymentMethod?    @relation(fields: [paymentMethodId], references: [id])
+
+  notifyOnCharge  Boolean           @default(true)
+  status          RuleStatus        @default(ACTIVE)
+
+  lastRunAt       DateTime?
+  nextRunAt       DateTime
+
+  transactions    Transaction[]
+
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([userId, status])
+  @@index([status, nextRunAt])
 }

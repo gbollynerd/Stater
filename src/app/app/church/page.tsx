@@ -7,7 +7,7 @@ import { churchSummary } from "@/lib/queries";
 import { formatNaira } from "@/lib/money";
 import { Card, SectionTitle, LogoTile, EmptyState } from "@/components/ui";
 import { TransactionRow } from "@/components/TransactionRow";
-import { IconLogout, IconPayout, IconPlus } from "@/components/icons";
+import { IconLogout, IconPayout, IconPlus, IconUser } from "@/components/icons";
 
 export default async function ChurchHome() {
   const user = await requireRole("CHURCH");
@@ -40,11 +40,20 @@ export default async function ChurchHome() {
             <p className="truncate text-xs text-ink-faint">{church.watchword ?? church.tagline ?? "Church account"}</p>
           </div>
         </div>
-        <form action={logoutAction}>
-          <button className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-ink-soft shadow-card">
-            <IconLogout width={18} height={18} />
-          </button>
-        </form>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link
+            href="/app/church/profile"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-ink-soft shadow-card"
+            aria-label="Church profile"
+          >
+            <IconUser width={18} height={18} />
+          </Link>
+          <form action={logoutAction}>
+            <button className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-ink-soft shadow-card" aria-label="Log out">
+              <IconLogout width={18} height={18} />
+            </button>
+          </form>
+        </div>
       </header>
 
       {/* Balance card */}

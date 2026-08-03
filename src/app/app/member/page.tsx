@@ -1,15 +1,18 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { logoutAction } from "@/app/actions/auth";
 import { prisma } from "@/lib/prisma";
 import { memberSummary, projectRaised } from "@/lib/queries";
-import { formatNaira } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { Card, SectionTitle, LinkButton, LogoTile, ProgressBar, EmptyState, Pill } from "@/components/ui";
 import { TransactionRow } from "@/components/TransactionRow";
-import { IconPlus, IconGive, IconLogout } from "@/components/icons";
+import { IconPlus, IconGive, IconLogout, IconUser } from "@/components/icons";
 
 export default async function MemberHome() {
   const user = await requireRole("MEMBER");
+  if (!user.onboardingComplete) redirect("/onboarding");
+  const cur = user.preferredCurrency;
   const summary = await memberSummary(user.id);
 
   const church = user.homeChurchId
@@ -41,18 +44,27 @@ export default async function MemberHome() {
           <p className="text-sm text-ink-faint">Good to see you,</p>
           <h1 className="text-xl font-extrabold tracking-tight text-ink">{firstName}</h1>
         </div>
-        <form action={logoutAction}>
-          <button className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-ink-soft shadow-card">
-            <IconLogout width={18} height={18} />
-          </button>
-        </form>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/app/member/profile"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-ink-soft shadow-card"
+            aria-label="Profile"
+          >
+            <IconUser width={18} height={18} />
+          </Link>
+          <form action={logoutAction}>
+            <button className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-ink-soft shadow-card" aria-label="Log out">
+              <IconLogout width={18} height={18} />
+            </button>
+          </form>
+        </div>
       </header>
 
       {/* Wallet card */}
       <Card className="overflow-hidden">
         <div className="bg-gradient-to-br from-brand-500 to-brand-700 p-5 text-white">
           <p className="text-sm text-white/80">Wallet balance</p>
-          <p className="mt-1 text-3xl font-extrabold tracking-tight">{formatNaira(summary.balance)}</p>
+          <p className="mt-1 text-3xl font-extrabold tracking-tight">{formatMoney(summary.balance, cur)}</p>
           <div className="mt-5 grid grid-cols-2 gap-3">
             <Link
               href="/app/member/wallet"
@@ -71,25 +83,27 @@ export default async function MemberHome() {
         <div className="grid grid-cols-2 divide-x divide-slate-100">
           <div className="p-4">
             <p className="text-xs text-ink-faint">Given this month</p>
-            <p className="mt-0.5 text-lg font-bold text-ink">{formatNaira(summary.givenThisMonth)}</p>
+            <p className="mt-0.5 text-lg font-bold text-ink">{formatMoney(summary.givenThisMonth, cur)}</p>
           </div>
           <div className="p-4">
             <p className="text-xs text-ink-faint">Given all-time</p>
-            <p className="mt-0.5 text-lg font-bold text-ink">{formatNaira(summary.totalGiven)}</p>
+            <p className="mt-0.5 text-lg font-bold text-ink">{formatMoney(summary.totalGiven, cur)}</p>
           </div>
         </div>
       </Card>
 
       {/* Church context */}
       {church ? (
-        <Card className="flex items-center gap-3 p-4">
-          <LogoTile name={church.name} seed={church.colorSeed} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold text-ink">{church.name}</p>
-            <p className="truncate text-xs text-ink-faint">{church.watchword ?? church.tagline ?? "Your church"}</p>
-          </div>
-          <Pill tone="brand">Home church</Pill>
-        </Card>
+        <Link href={`/c/${church.id}`} className="block">
+          <Card className="flex items-center gap-3 p-4">
+            <LogoTile name={church.name} seed={church.colorSeed} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-bold text-ink">{church.name}</p>
+              <p className="truncate text-xs text-ink-faint">{church.watchword ?? church.tagline ?? "Your church"}</p>
+            </div>
+            <Pill tone="brand">View</Pill>
+          </Card>
+        </Link>
       ) : (
         <Card className="p-4">
           <p className="text-sm font-semibold text-ink">You haven&apos;t picked a church yet</p>
@@ -113,7 +127,7 @@ export default async function MemberHome() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold text-ink">{p.title}</p>
                     <p className="mt-0.5 text-xs text-ink-faint">
-                      {formatNaira(raised[i])} raised{p.goalAmount ? ` of ${formatNaira(p.goalAmount)}` : ""}
+                      {formatMoney(raised[i], cur)} raised{p.goalAmount ? ` of ${formatMoney(p.goalAmount, cur)}` : ""}
                     </p>
                   </div>
                 </div>
@@ -138,7 +152,7 @@ export default async function MemberHome() {
         ) : (
           <Card className="divide-y divide-slate-100 px-4">
             {recent.map((t) => (
-              <TransactionRow key={t.id} txn={t} perspective="member" />
+              <TransactionRow key={t.id} txn={t} perspective="member" currency={cur} />
             ))}
           </Card>
         )}

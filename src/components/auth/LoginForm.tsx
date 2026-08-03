@@ -5,10 +5,11 @@ import { loginAction } from "@/app/actions/auth";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Field, inputClass } from "@/components/ui";
 
-export function LoginForm() {
+export function LoginForm({ next }: { next?: string }) {
   const [state, action] = useFormState(loginAction, undefined);
   return (
     <form action={action} className="space-y-4">
+      {next ? <input type="hidden" name="next" value={next} /> : null}
       {state?.error ? (
         <p className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-600">{state.error}</p>
       ) : null}

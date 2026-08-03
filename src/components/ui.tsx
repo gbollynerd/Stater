@@ -29,9 +29,12 @@ export function SectionTitle({
 }
 
 const seedMap: Record<string, string> = {
-  brand: "bg-brand-500",
-  coin: "bg-coin-500",
-  ink: "bg-ink",
+  brand: "bg-tile-sage text-ink",
+  coin: "bg-tile-gold text-ink",
+  ink: "bg-brand-500 text-white",
+  blue: "bg-tile-blue text-ink",
+  rose: "bg-tile-rose text-ink",
+  lilac: "bg-tile-lilac text-ink",
 };
 
 /** A generated logo tile using the entity's initials + a seed color. */
@@ -52,8 +55,8 @@ export function LogoTile({
     .toUpperCase();
   return (
     <div
-      className={`flex items-center justify-center rounded-xl font-bold text-white ${seedMap[seed] ?? seedMap.brand}`}
-      style={{ width: size, height: size, fontSize: size * 0.36 }}
+      className={`flex items-center justify-center rounded-2xl font-bold ${seedMap[seed] ?? seedMap.brand}`}
+      style={{ width: size, height: size, fontSize: size * 0.34 }}
     >
       {initials}
     </div>
@@ -64,8 +67,8 @@ export function ProgressBar({ value, max }: { value: number; max: number }) {
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
   return (
     <div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-brand-100">
-        <div className="h-full rounded-full bg-brand-500 transition-all" style={{ width: `${pct}%` }} />
+      <div className="h-2.5 w-full overflow-hidden rounded-full bg-brand-100">
+        <div className="h-full rounded-full bg-coin-500 transition-all" style={{ width: `${pct}%` }} />
       </div>
       <div className="mt-1 text-xs font-medium text-ink-soft">{pct}% funded</div>
     </div>

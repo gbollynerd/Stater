@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { memberSummary } from "@/lib/queries";
 import { GiveForm } from "@/components/member/GiveForm";
 
-type GiftType = "TITHE" | "OFFERING" | "PROJECT_DONATION";
+type GiftType = "PROJECT_DONATION" | "TITHE" | "OFFERING";
 
 export default async function GivePage({
   searchParams,
@@ -13,31 +13,32 @@ export default async function GivePage({
   const user = await requireRole("MEMBER");
   const summary = await memberSummary(user.id);
 
-  const churches = await prisma.church.findMany({
-    orderBy: { name: "asc" },
-    include: {
-      projects: { where: { status: "ACTIVE" }, select: { id: true, title: true }, orderBy: { createdAt: "desc" } },
-    },
-  });
+  const [churches, methods] = await Promise.all([
+    prisma.church.findMany({
+      orderBy: { name: "asc" },
+      include: {
+        projects: { where: { status: "ACTIVE" }, select: { id: true, title: true }, orderBy: { createdAt: "desc" } },
+      },
+    }),
+    prisma.paymentMethod.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" } }),
+  ]);
 
   const type: GiftType =
-    searchParams.type === "OFFERING"
-      ? "OFFERING"
-      : searchParams.project || searchParams.type === "PROJECT_DONATION"
-      ? "PROJECT_DONATION"
-      : "TITHE";
+    searchParams.type === "TITHE" ? "TITHE" : searchParams.type === "OFFERING" ? "OFFERING" : "PROJECT_DONATION";
 
   return (
     <div className="space-y-6">
       <header>
         <h1 className="text-xl font-extrabold tracking-tight text-ink">Give</h1>
-        <p className="text-sm text-ink-faint">Tithes, offerings, and project gifts — from your wallet.</p>
+        <p className="text-sm text-ink-faint">Support a project, or give your tithe and offering.</p>
       </header>
 
       <GiveForm
         churches={churches.map((c) => ({ id: c.id, name: c.name, projects: c.projects }))}
         homeChurchId={user.homeChurchId}
         balanceKobo={Number(summary.balance)}
+        currency={user.preferredCurrency}
+        methods={methods.map((m) => ({ id: m.id, brand: m.brand, last4: m.last4 }))}
         initialType={type}
         initialProjectId={searchParams.project}
       />

@@ -5,9 +5,10 @@ import { CoinMark } from "@/components/icons";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { SocialButtons } from "@/components/auth/SocialButtons";
 
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: { next?: string } }) {
   const session = await getSession();
   if (session) redirect(homeFor(session.role));
+  const next = searchParams.next && searchParams.next.startsWith("/app") ? searchParams.next : undefined;
 
   return (
     <div className="app-frame flex flex-col px-6 pb-10 pt-14">
@@ -18,11 +19,11 @@ export default async function LoginPage() {
 
       <div className="mt-12">
         <h1 className="text-2xl font-extrabold tracking-tight text-ink">Welcome back</h1>
-        <p className="mt-1 text-sm text-ink-soft">Sign in to keep giving.</p>
+        <p className="mt-1 text-sm text-ink-soft">{next ? "Sign in to complete your gift." : "Sign in to keep giving."}</p>
       </div>
 
       <div className="mt-8">
-        <LoginForm />
+        <LoginForm next={next} />
       </div>
 
       <div className="mt-6">

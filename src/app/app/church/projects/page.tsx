@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -6,6 +7,7 @@ import { toggleProjectStatusAction } from "@/app/actions/church";
 import { formatNaira } from "@/lib/money";
 import { Card, SectionTitle, LogoTile, ProgressBar, Pill, EmptyState } from "@/components/ui";
 import { CreateProjectForm } from "@/components/church/CreateProjectForm";
+import { CopyButton } from "@/components/CopyButton";
 
 export default async function ChurchProjectsPage() {
   const user = await requireRole("CHURCH");
@@ -58,6 +60,16 @@ export default async function ChurchProjectsPage() {
                     <ProgressBar value={Number(raised[i])} max={Number(p.goalAmount)} />
                   </div>
                 ) : null}
+                <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2">
+                  <code className="truncate text-xs text-ink-soft">stater.app/p/{p.slug}</code>
+                  <CopyButton text={`https://stater.app/p/${p.slug}`} label="Copy paylink" />
+                </div>
+                <Link
+                  href={`/app/church/projects/${p.id}`}
+                  className="mt-2 block rounded-lg border border-slate-200 py-2 text-center text-xs font-semibold text-ink-soft hover:border-slate-300"
+                >
+                  Edit details &amp; view history
+                </Link>
               </Card>
             ))}
           </div>

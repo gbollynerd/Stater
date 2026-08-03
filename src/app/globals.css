@@ -47,3 +47,58 @@ body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* ---- Dark mode ----
+   The UI uses a consistent set of utility classes; we remap them under .dark
+   so the whole app themes without adding dark: variants to every element. */
+html.dark {
+  color-scheme: dark;
+}
+html.dark body {
+  background:
+    radial-gradient(1200px 480px at 50% -10%, rgba(11, 160, 113, 0.14), transparent 60%),
+    #05090b;
+  color: #e6eae9;
+}
+html.dark .app-frame,
+html.dark .bg-canvas {
+  background: #0b1418;
+}
+html.dark .bg-white {
+  background-color: #14201f !important;
+}
+html.dark .bg-slate-50 {
+  background-color: #101b1e !important;
+}
+html.dark .bg-slate-100 {
+  background-color: #1b292c !important;
+}
+html.dark .text-ink {
+  color: #eef2f1 !important;
+}
+html.dark .text-ink-soft {
+  color: #a9b8b4 !important;
+}
+html.dark .text-ink-faint {
+  color: #6d807b !important;
+}
+html.dark .border-slate-200 {
+  border-color: #26363b !important;
+}
+html.dark .border-slate-100,
+html.dark .divide-slate-100 > * {
+  border-color: #1e2c30 !important;
+}
+html.dark .bg-brand-50,
+html.dark .bg-amber-50 {
+  background-color: #14201f !important;
+}
+html.dark .shadow-card {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35) !important;
+}
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #14201f !important;
+  color: #eef2f1 !important;
+}

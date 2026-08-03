@@ -6,7 +6,9 @@ export function middleware(req: NextRequest) {
   const hasSession = req.cookies.has("stater_session");
   if (!hasSession) {
     const url = req.nextUrl.clone();
+    const next = req.nextUrl.pathname + req.nextUrl.search;
     url.pathname = "/login";
+    url.search = `?next=${encodeURIComponent(next)}`;
     return NextResponse.redirect(url);
   }
   return NextResponse.next();

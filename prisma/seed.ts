@@ -13,10 +13,14 @@ async function main() {
   // Clean (order matters for FKs)
   await prisma.ledgerEntry.deleteMany();
   await prisma.transaction.deleteMany();
+  await prisma.givingRule.deleteMany();
+  await prisma.paymentMethod.deleteMany();
+  await prisma.bankAccount.deleteMany();
   await prisma.payout.deleteMany();
   await prisma.project.deleteMany();
   await prisma.payPoint.deleteMany();
   await prisma.wallet.deleteMany();
+  await prisma.memberProfile.deleteMany();
   await prisma.user.updateMany({ data: { homeChurchId: null } });
   await prisma.church.deleteMany();
   await prisma.user.deleteMany();
@@ -41,6 +45,13 @@ async function main() {
       denomination: "Pentecostal",
       city: "Lagos",
       colorSeed: "brand",
+      email: "office@gracechapel.org",
+      phone: "+234 801 234 5678",
+      address: "12 Adeola Odeku St, Victoria Island, Lagos",
+      website: "https://gracechapel.org",
+      yearFounded: 1998,
+      cacNumber: "RC-482910",
+      tin: "TIN-2093847561",
       ownerUserId: churchOwner.id,
     },
   });
@@ -85,10 +96,34 @@ async function main() {
       passwordHash: pwd,
       role: "MEMBER",
       homeChurchId: church.id,
+      onboardingComplete: true,
+      preferredCurrency: "NGN",
+      profile: {
+        create: {
+          phone: "+234 802 000 1111",
+          gender: "FEMALE",
+          maritalStatus: "SINGLE",
+          occupation: "Product Designer",
+          country: "Nigeria",
+          region: "Lagos",
+          city: "Lagos",
+          religion: "Christianity",
+          denomination: "Pentecostal",
+          churchRole: "Choir",
+          givingStyle: "PLANNER",
+          causes: ["Building", "Missions", "Youth"],
+        },
+      },
     },
   });
   const memberWallet = await prisma.wallet.create({
     data: { ownerType: WalletOwnerType.USER, userId: member.id, currency: "NGN" },
+  });
+  const memberCard = await prisma.paymentMethod.create({
+    data: { userId: member.id, brand: "Visa", last4: "4242", expMonth: 8, expYear: 29, isDefault: true },
+  });
+  await prisma.bankAccount.create({
+    data: { userId: member.id, bankName: "GTBank", accountName: "Ada Obi", accountNumber: "0123456789", isDefault: true },
   });
 
   // Helper: post a balanced double-entry transaction
@@ -148,9 +183,27 @@ async function main() {
   await give({ type: TxnType.OFFERING, intended: naira(10_000), payPointType: PayPointType.OFFERING });
   await give({ type: TxnType.PROJECT_DONATION, intended: naira(25_000), project: buildFund.id });
 
+  // A monthly automatic tithe from the wallet
+  const nextRun = new Date();
+  nextRun.setMonth(nextRun.getMonth() + 1, 1);
+  await prisma.givingRule.create({
+    data: {
+      userId: member.id,
+      churchId: church.id,
+      type: "TITHE",
+      amount: naira(50_000),
+      interval: "MONTHLY",
+      dayOfInterval: 1,
+      fundingSource: "WALLET",
+      notifyOnCharge: true,
+      status: "ACTIVE",
+      nextRunAt: nextRun,
+    },
+  });
+
   // A second (anonymous-ish) member for realism on the church dashboard
   const member2 = await prisma.user.create({
-    data: { email: "john@stater.app", name: "John Bassey", passwordHash: pwd, role: "MEMBER", homeChurchId: church.id },
+    data: { email: "john@stater.app", name: "John Bassey", passwordHash: pwd, role: "MEMBER", homeChurchId: church.id, onboardingComplete: true },
   });
   const member2Wallet = await prisma.wallet.create({
     data: { ownerType: WalletOwnerType.USER, userId: member2.id, currency: "NGN" },

@@ -1,4 +1,4 @@
-import { formatNaira } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { IconArrowUp, IconArrowDown, IconGive } from "@/components/icons";
 
 type TxnLike = {
@@ -13,11 +13,11 @@ type TxnLike = {
 };
 
 const meta: Record<string, { label: string; tint: string; icon: "in" | "out" | "give" }> = {
-  DEPOSIT: { label: "Wallet top-up", tint: "text-brand-600 bg-brand-50", icon: "in" },
-  TITHE: { label: "Tithe", tint: "text-coin-600 bg-amber-50", icon: "give" },
-  OFFERING: { label: "Offering", tint: "text-coin-600 bg-amber-50", icon: "give" },
-  PROJECT_DONATION: { label: "Project gift", tint: "text-coin-600 bg-amber-50", icon: "give" },
-  PAYOUT: { label: "Payout", tint: "text-ink-soft bg-slate-100", icon: "out" },
+  DEPOSIT: { label: "Wallet top-up", tint: "text-ink bg-tile-sage", icon: "in" },
+  TITHE: { label: "Tithe", tint: "text-ink bg-tile-gold", icon: "give" },
+  OFFERING: { label: "Offering", tint: "text-ink bg-tile-gold", icon: "give" },
+  PROJECT_DONATION: { label: "Project gift", tint: "text-ink bg-tile-blue", icon: "give" },
+  PAYOUT: { label: "Payout", tint: "text-ink bg-tile-rose", icon: "out" },
 };
 
 function dateLabel(d: Date) {
@@ -25,8 +25,16 @@ function dateLabel(d: Date) {
 }
 
 /** perspective: "member" shows debits as negative; "church" shows credits as positive. */
-export function TransactionRow({ txn, perspective }: { txn: TxnLike; perspective: "member" | "church" }) {
-  const m = meta[txn.type] ?? { label: txn.type, tint: "text-ink-soft bg-slate-100", icon: "give" as const };
+export function TransactionRow({
+  txn,
+  perspective,
+  currency = "NGN",
+}: {
+  txn: TxnLike;
+  perspective: "member" | "church";
+  currency?: string;
+}) {
+  const m = meta[txn.type] ?? { label: txn.type, tint: "text-ink bg-slate-100", icon: "give" as const };
 
   let title = m.label;
   if (txn.type === "PROJECT_DONATION" && txn.project) title = txn.project.title;
@@ -34,10 +42,10 @@ export function TransactionRow({ txn, perspective }: { txn: TxnLike; perspective
   let amount: string;
   if (perspective === "member") {
     const isCredit = txn.type === "DEPOSIT";
-    amount = `${isCredit ? "+" : "−"}${formatNaira(isCredit ? txn.grossAmount : txn.grossAmount)}`;
+    amount = `${isCredit ? "+" : "−"}${formatMoney(txn.grossAmount, currency)}`;
   } else {
     const isDebit = txn.type === "PAYOUT";
-    amount = `${isDebit ? "−" : "+"}${formatNaira(isDebit ? txn.grossAmount : txn.intendedAmount)}`;
+    amount = `${isDebit ? "−" : "+"}${formatMoney(isDebit ? txn.grossAmount : txn.intendedAmount, currency)}`;
   }
 
   const subtitle =

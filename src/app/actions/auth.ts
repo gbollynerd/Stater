@@ -62,7 +62,8 @@ export async function signupAction(_prev: ActionState, formData: FormData): Prom
   }
 
   await createSession(user.id, user.role);
-  redirect(homeFor(user.role));
+  // New members complete onboarding first; churches go straight to their console.
+  redirect(user.role === "MEMBER" ? "/onboarding" : homeFor(user.role));
 }
 
 const loginSchema = z.object({
@@ -84,7 +85,8 @@ export async function loginAction(_prev: ActionState, formData: FormData): Promi
   if (!ok) return { error: "Invalid email or password." };
 
   await createSession(user.id, user.role);
-  redirect(homeFor(user.role));
+  const next = formData.get("next")?.toString();
+  redirect(next && next.startsWith("/app") ? next : homeFor(user.role));
 }
 
 export async function logoutAction() {
