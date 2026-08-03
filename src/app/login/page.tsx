@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getSession, homeFor } from "@/lib/auth";
 import { CoinMark } from "@/components/icons";
 import { LoginForm } from "@/components/auth/LoginForm";
+import { SocialButtons } from "@/components/auth/SocialButtons";
 
 export default async function LoginPage() {
   const session = await getSession();
@@ -22,6 +23,10 @@ export default async function LoginPage() {
 
       <div className="mt-8">
         <LoginForm />
+      </div>
+
+      <div className="mt-6">
+        <SocialButtons />
       </div>
 
       <p className="mt-6 text-center text-sm text-ink-soft">
