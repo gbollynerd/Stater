@@ -1,0 +1,217 @@
+// Stater MVP schema — runnable subset of the Phase-0 design.
+// PostgreSQL. Money is stored as BigInt in the smallest unit (kobo).
+// Wallet balances are NEVER stored: they are derived from LedgerEntry.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  MEMBER
+  CHURCH
+  ADMIN
+}
+
+enum WalletOwnerType {
+  USER
+  CHURCH
+  PLATFORM
+}
+
+enum LedgerDirection {
+  DEBIT
+  CREDIT
+}
+
+enum TxnType {
+  DEPOSIT
+  TITHE
+  OFFERING
+  PROJECT_DONATION
+  PAYOUT
+  FEE
+}
+
+enum TxnStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum PayPointType {
+  TITHE
+  OFFERING
+}
+
+enum ProjectStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+}
+
+enum PayoutStatus {
+  REQUESTED
+  APPROVED
+  PAID
+  REJECTED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role     @default(MEMBER)
+
+  // A member belongs to a home church (optional)
+  homeChurchId String?
+  homeChurch   Church?  @relation("MemberChurch", fields: [homeChurchId], references: [id])
+
+  // A church user owns one church
+  ownedChurch  Church?  @relation("ChurchOwner")
+
+  wallets      Wallet[]
+  transactions Transaction[] @relation("Initiator")
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Church {
+  id           String   @id @default(cuid())
+  name         String
+  tagline      String?
+  watchword    String?
+  denomination String?
+  city         String?
+  colorSeed    String   @default("brand") // for the generated logo tile
+
+  ownerUserId  String   @unique
+  owner        User     @relation("ChurchOwner", fields: [ownerUserId], references: [id])
+
+  members      User[]        @relation("MemberChurch")
+  wallets      Wallet[]
+  payPoints    PayPoint[]
+  projects     Project[]
+  payouts      Payout[]
+  transactions Transaction[] @relation("RecipientChurch")
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Wallet {
+  id        String          @id @default(cuid())
+  ownerType WalletOwnerType
+  currency  String          @default("NGN")
+
+  userId    String?
+  user      User?           @relation(fields: [userId], references: [id])
+  churchId  String?
+  church    Church?         @relation(fields: [churchId], references: [id])
+
+  entries   LedgerEntry[]
+
+  createdAt DateTime        @default(now())
+
+  @@unique([ownerType, userId, churchId, currency])
+  @@index([userId])
+  @@index([churchId])
+}
+
+model Transaction {
+  id             String    @id @default(cuid())
+  type           TxnType
+  status         TxnStatus @default(PENDING)
+  currency       String    @default("NGN")
+
+  // giver-covers-fee: gross = intended + fee
+  grossAmount    BigInt
+  intendedAmount BigInt
+  feeAmount      BigInt    @default(0)
+
+  initiatorId    String?
+  initiator      User?     @relation("Initiator", fields: [initiatorId], references: [id])
+  churchId       String?
+  church         Church?   @relation("RecipientChurch", fields: [churchId], references: [id])
+  projectId      String?
+  project        Project?  @relation(fields: [projectId], references: [id])
+  payPointType   PayPointType?
+
+  reference      String    @unique
+  isAnonymous    Boolean   @default(false)
+  entries        LedgerEntry[]
+
+  createdAt      DateTime  @default(now())
+
+  @@index([churchId, type, status])
+  @@index([initiatorId])
+  @@index([createdAt])
+}
+
+model LedgerEntry {
+  id            String          @id @default(cuid())
+  transactionId String
+  transaction   Transaction     @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  walletId      String
+  wallet        Wallet          @relation(fields: [walletId], references: [id])
+  direction     LedgerDirection
+  amount        BigInt
+  currency      String          @default("NGN")
+  createdAt     DateTime        @default(now())
+
+  // append-only: never updated or deleted
+  @@index([walletId])
+  @@index([transactionId])
+}
+
+model PayPoint {
+  id       String       @id @default(cuid())
+  churchId String
+  church   Church       @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  type     PayPointType
+  slug     String       @unique
+  note     String?
+  isActive Boolean      @default(true)
+
+  @@unique([churchId, type])
+}
+
+model Project {
+  id           String        @id @default(cuid())
+  churchId     String
+  church       Church        @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  title        String
+  description  String?
+  category     String?
+  goalAmount   BigInt?
+  status       ProjectStatus @default(ACTIVE)
+  colorSeed    String        @default("brand")
+
+  transactions Transaction[]
+
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([churchId, status])
+}
+
+model Payout {
+  id            String       @id @default(cuid())
+  churchId      String
+  church        Church       @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  amount        BigInt
+  currency      String       @default("NGN")
+  status        PayoutStatus @default(REQUESTED)
+  bankName      String?
+  accountName   String?
+  accountNumber String?
+  createdAt     DateTime     @default(now())
+
+  @@index([churchId, status])
+}
